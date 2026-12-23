@@ -85,6 +85,21 @@ const baseName = name => name.replace(/\.pdf$/i, '');
 const readFile = async file => new Uint8Array(await file.arrayBuffer());
 const newItem = (title, start, end = null) => ({ id: nextId++, title, start, end });
 
+// ファイル名に含まれる役職から決まる、並びの順（どれも含まなければ 0 で先頭）。
+// 大文字はどこにあっても、小文字は前後に英字が続かないときだけ役職とみなす（score や complex を外す）。
+// Google フォームが末尾に付ける「 - 提出者の名前」は見ない
+const ROLES = ['GM', 'SC', 'SPL', 'APL', 'TPL', 'BPL', 'PL'];
+function roleOrder(fileName) {
+  const name = baseName(fileName).normalize('NFKC').replace(/ - (?!.* - ).*$/, '');
+  return ROLES.findIndex(r => name.includes(r) || new RegExp(`(?<![a-z])${r}(?![a-z])`, 'i').test(name)) + 1;
+}
+
+// すでにある PDF の順は変えず、役職の順で後になる最初の PDF の前に入れる
+function insertByRole(pdf) {
+  const at = files.findIndex(f => roleOrder(f.name) > roleOrder(pdf.name));
+  files.splice(at < 0 ? files.length : at, 0, pdf);
+}
+
 function addFiles(list) {
   work('PDF を読み込み中…', async () => {
     const errors = [];
@@ -92,7 +107,7 @@ function addFiles(list) {
     for (const file of list) {
       try {
         const pdf = await readPdf(file.name, await readFile(file));
-        files.push({ ...pdf, id: nextId++, items: [newItem(baseName(file.name), 1)] });
+        insertByRole({ ...pdf, id: nextId++, items: [newItem(baseName(file.name), 1)] });
         n++;
       } catch (e) {
         errors.push(e.message);
