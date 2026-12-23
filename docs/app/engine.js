@@ -136,7 +136,7 @@ const PdfEngine = (() => {
   const byStart = items => items.slice().sort((a, b) => a.start - b.start);
 
   // 各 PDF の項目の、結合後の開始・終了ページ。contents は [{pages, items}]、結果は items と同じ並び。
-  // 終わりは、同じ PDF の次の項目の前のページ（同じページから始まるならそのページ）か、最後のページ。
+  // 終わりは、指定（end）があればそれ。無ければ、同じ PDF の次の項目の前のページ（同じページから始まるならそのページ）か、最後のページ。
   function itemRanges(contents, numberStart) {
     let first = numberStart;
     return contents.map(c => {
@@ -144,7 +144,7 @@ const PdfEngine = (() => {
       const sorted = byStart(c.items.filter(it => it.start >= 1 && it.start <= c.pages));
       const ranges = c.items.map(it => {
         const next = sorted[sorted.indexOf(it) + 1];
-        const end = next ? Math.max(next.start - 1, it.start) : c.pages;
+        const end = it.end ?? (next ? Math.max(next.start - 1, it.start) : c.pages);
         return { start: first + it.start - 1, end: first + end - 1 };
       });
       first += c.pages;
@@ -188,8 +188,8 @@ const PdfEngine = (() => {
 
   /**
    * 構成：表紙（あれば）→ 目次（あれば）→ 本編。ページ番号は本編にだけ振る。
-   * cover は {name, bytes} か null。contents は [{name, bytes, items: [{title, start}]}]。
-   * start は元の PDF の何ページ目か（1始まり）。
+   * cover は {name, bytes} か null。contents は [{name, bytes, items: [{title, start, end}]}]。
+   * start・end は元の PDF の何ページ目か（1始まり）。end は省くと自動。
    */
   async function build({ cover = null, contents, toc = true, heading = '目　次', addNumbers = true, numberStart = 1 }) {
     const { PDFDocument, StandardFonts, PDFName } = PDFLib;
@@ -212,9 +212,12 @@ const PdfEngine = (() => {
         if (!Number.isInteger(it.start) || it.start < 1 || it.start > pages) {
           throw new Error(`「${c.name}」の項目「${it.title}」の開始ページは、1〜${pages} の数にしてください`);
         }
+        if (it.end != null && (!Number.isInteger(it.end) || it.end < it.start || it.end > pages)) {
+          throw new Error(`「${c.name}」の項目「${it.title}」の終わりのページは、${it.start}〜${pages} の数にしてください`);
+        }
         if (toc && !it.title.trim()) throw new Error(`「${c.name}」に、題名が空の項目があります`);
       }
-      parts.push({ name: c.name, src, pages, items: byStart(c.items).map(({ title, start }) => ({ title, start })) });
+      parts.push({ name: c.name, src, pages, items: byStart(c.items).map(({ title, start, end }) => ({ title, start, ...(end != null && { end }) })) });
     }
 
     const nCover = coverDoc ? await append(coverDoc) : 0;

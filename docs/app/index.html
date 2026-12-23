@@ -11,45 +11,78 @@
   h1 { font-size: 18px; margin: 0 12px 0 0; }
   h2 { font-size: 15px; margin: 16px 0 6px; }
   main { flex: 1; display: flex; min-height: 0; }
-  #left { width: 55%; overflow: auto; padding: 0 12px 12px; }
+  #left { width: 62%; overflow: auto; padding: 0 12px 12px; }
   #right { flex: 1; overflow: auto; background: #f1f3f4; border-left: 1px solid #dadce0; padding: 12px; }
   #status { padding: 4px 12px; min-height: 28px; white-space: pre-wrap; border-bottom: 1px solid #dadce0; }
   .err { color: #b3261e; }
   .warn { color: #8a5300; }
   .muted { color: #5f6368; font-size: 12px; }
+  [hidden] { display: none !important; }
+  #saved-link { word-break: break-all; }
+  #dest { min-width: 0; margin: 8px 0 6px; padding: 2px 10px 4px; border: 1px solid #dadce0; border-radius: 8px; overflow-wrap: anywhere; }
+  #dest div { margin: 4px 0; }
   button { font: inherit; padding: 3px 10px; border: 1px solid #747775; border-radius: 6px; background: #fff; cursor: pointer; }
   button:hover:not(:disabled) { background: #f1f3f4; }
   button:disabled { opacity: .45; cursor: default; }
   input[type=text], input[type=number] { font: inherit; padding: 3px 6px; border: 1px solid #747775; border-radius: 6px; }
   input[type=number] { width: 6em; }
   .row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 6px 0; }
-  .file { border: 1px solid #dadce0; border-radius: 8px; padding: 4px 10px; margin: 8px 0; }
-  .name { font-weight: 600; flex: 1; min-width: 10em; word-break: break-all; }
-  .item { margin-left: 16px; }
-  .item .title { flex: 1; min-width: 12em; }
-  .item .label { min-width: 6em; }
-  .item.bad, .item.bad input { color: #b3261e; border-color: #b3261e; }
-  .item.bad { background: #fce8e6; }
+  .line, #files-head { display: grid; grid-template-columns: 44px minmax(0, 1.5fr) minmax(0, 1fr) 150px 60px 196px; gap: 6px; align-items: center; padding: 2px 0; }
+  #files-head { position: sticky; top: 0; z-index: 1; background: #fff; color: #5f6368; font-size: 12px; border-bottom: 1px solid #747775; }
+  .file { border-bottom: 1px solid #dadce0; background: #fff; font-size: 13px; }
+  .file button, .file input { font-size: 12px; padding: 1px 4px; }
+  .file button { white-space: nowrap; }
+  .cell { display: flex; align-items: center; gap: 3px; min-width: 0; }
+  .grip { cursor: grab; touch-action: none; scroll-margin-top: 30px; }
+  .title { flex: 1; min-width: 0; }
+  .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  input[type=number].start, input[type=number].end { width: 3.8em; }
+  input.auto { color: #5f6368; border-style: dashed; }
+  .line.bad { background: #fce8e6; }
+  .line.bad input, .line.bad .label { color: #b3261e; border-color: #b3261e; }
   #pages canvas { display: block; width: 100%; max-width: 640px; margin: 0 auto 12px; background: #fff; box-shadow: 0 1px 4px #0004; }
   dialog { border: 1px solid #747775; border-radius: 10px; max-width: 80vw; }
-  #thumbs { display: flex; flex-wrap: wrap; gap: 8px; max-height: 60vh; overflow: auto; }
-  #thumbs button { display: flex; flex-direction: column; align-items: center; padding: 4px; }
-  #thumbs button.current { border: 3px solid #0b57d0; }
-  #thumbs canvas { width: 140px; border: 1px solid #dadce0; }
+  #picker { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; }
+  #picker[open] { display: flex; flex-direction: column; }
+  #picker-head { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #dadce0; }
+  #picker-title { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #picker-body { flex: 1; display: flex; min-height: 0; }
+  #picker-side { width: 300px; overflow: auto; padding: 8px; border-right: 1px solid #dadce0; }
+  .item { display: flex; flex-direction: column; gap: 4px; padding: 6px; margin-bottom: 6px; border: 2px solid #dadce0; border-radius: 8px; cursor: pointer; }
+  .item.selected { border-color: #0b57d0; background: #e8f0fe; }
+  .item-head { display: flex; justify-content: space-between; }
+  .item.bad { background: #fce8e6; }
+  .item.bad input { color: #b3261e; border-color: #b3261e; }
+  #picker-pages { flex: 1; position: relative; overflow: auto; background: #e8eaed; padding: 0 12px; }
+  .page { max-width: 960px; margin: 0 auto 12px; }
+  .bar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 6px 8px; background: #fff; border-bottom: 1px solid #747775; }
+  .sheet { background: #fff; box-shadow: 0 1px 4px #0004; }
+  .sheet canvas { display: block; width: 100%; }
   body.dragging { outline: 3px dashed #0b57d0; outline-offset: -6px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@cantoo/pdf-lib@2.11.1/dist/pdf-lib.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@cantoo/fontkit@2.0.12/dist/fontkit.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.7/Sortable.min.js"></script>
 <script src="engine.js"></script>
+<script src="config.js"></script>
+<script src="drive.js"></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script src="https://apis.google.com/js/api.js" async></script>
 <script src="app.js" type="module"
   onerror="document.getElementById('status').textContent = '画面の部品を読み込めませんでした。ページを再読み込みしてください'"></script>
 </head>
 <body>
 <header>
   <h1>PDF結合ツール</h1>
+  <span role="radiogroup" aria-label="PDF を選ぶ場所">
+    <label><input type="radio" name="source" autocomplete="off" id="source-drive" value="drive" checked> ドライブ</label>
+    <label><input type="radio" name="source" autocomplete="off" id="source-local" value="local"> この端末</label>
+  </span>
   <button id="add">PDF を足す</button>
   <button id="open">前に作った PDF を開く</button>
   <span class="muted">PDF は、この画面に落としても足せます</span>
+  <button id="account">アカウントを切り替える</button>
+  <span id="no-drive" class="warn" hidden>ドライブは使えません（config.js の値が空です）。</span>
   <input type="file" id="add-input" accept="application/pdf,.pdf" multiple hidden>
   <input type="file" id="open-input" accept="application/pdf,.pdf" hidden>
   <input type="file" id="replace-input" accept="application/pdf,.pdf" hidden>
@@ -59,6 +92,7 @@
 <main inert>
   <div id="left">
     <h2>並べる・目次の項目</h2>
+    <div id="files-head" hidden><span>順</span><span>目次の題名</span><span>PDF（ページ数）</span><span>元のページ</span><span>目次の表記</span><span>操作</span></div>
     <div id="files"></div>
 
     <h2>設定</h2>
@@ -83,6 +117,24 @@
       <label>ファイル名 <input type="text" id="filename" value="completed.pdf" size="32"></label>
       <button id="save">保存（ダウンロード）</button>
     </div>
+    <fieldset id="dest">
+      <legend>ドライブの保存先</legend>
+      <div><label><input type="radio" name="dest" id="dest-root" value="root" autocomplete="off"> マイドライブ直下</label></div>
+      <div>
+        <label><input type="radio" name="dest" id="dest-folder" value="folder" autocomplete="off"> フォルダ：<b id="folder-name">未選択</b></label>
+        <button id="folder-pick">選ぶ</button>
+      </div>
+      <div id="target-row" hidden><label><input type="radio" name="dest" id="dest-update" value="update" autocomplete="off"> 同じファイルを更新：<b id="target-name"></b>（リンクはそのまま）</label></div>
+    </fieldset>
+    <div class="row">
+      <button id="drive-save">ドライブに保存</button>
+      <span id="dest-hint" class="muted" hidden>保存先を選んでください。</span>
+    </div>
+    <div id="saved" class="row" hidden>
+      <a id="saved-link" target="_blank" rel="noopener"></a>
+      <button id="copy">リンクをコピー</button>
+      <span class="muted">このリンクを見られる人は、保存先の共有設定で決まります。</span>
+    </div>
   </div>
   <div id="right">
     <div id="stale" class="warn" hidden>この表示は古い内容です。「プレビュー」を押すと作り直します。</div>
@@ -90,14 +142,20 @@
   </div>
 </main>
 
-<dialog id="picker">
-  <h2 id="picker-title"></h2>
-  <form id="picker-form" class="row">
-    <label>ページ番号で指定 <input type="number" id="picker-number" min="1" step="1" required></label>
-    <button>決定</button>
+<dialog id="picker" aria-labelledby="picker-title">
+  <div id="picker-head">
+    <h2 id="picker-title"></h2>
+    <span id="picker-problem" class="err" role="status"></span>
+    <button type="button" id="picker-ok">決定</button>
     <button type="button" id="picker-cancel">やめる</button>
-  </form>
-  <div id="thumbs"></div>
+  </div>
+  <div id="picker-body">
+    <div id="picker-side">
+      <div id="picker-items"></div>
+      <button type="button" id="picker-add">＋項目を足す</button>
+    </div>
+    <div id="picker-pages" tabindex="0" aria-label="ページ"></div>
+  </div>
 </dialog>
 
 <dialog id="confirm">
