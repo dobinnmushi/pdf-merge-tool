@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF結合ツール</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: sans-serif; font-size: 14px; margin: 0; color: #1f1f1f; height: 100vh; display: flex; flex-direction: column; }
+  header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #dadce0; }
+  h1 { font-size: 18px; margin: 0 12px 0 0; }
+  h2 { font-size: 15px; margin: 16px 0 6px; }
+  main { flex: 1; display: flex; min-height: 0; }
+  #left { width: 55%; overflow: auto; padding: 0 12px 12px; }
+  #right { flex: 1; overflow: auto; background: #f1f3f4; border-left: 1px solid #dadce0; padding: 12px; }
+  #status { padding: 4px 12px; min-height: 28px; white-space: pre-wrap; border-bottom: 1px solid #dadce0; }
+  .err { color: #b3261e; }
+  .warn { color: #8a5300; }
+  .muted { color: #5f6368; font-size: 12px; }
+  button { font: inherit; padding: 3px 10px; border: 1px solid #747775; border-radius: 6px; background: #fff; cursor: pointer; }
+  button:hover:not(:disabled) { background: #f1f3f4; }
+  button:disabled { opacity: .45; cursor: default; }
+  input[type=text], input[type=number] { font: inherit; padding: 3px 6px; border: 1px solid #747775; border-radius: 6px; }
+  input[type=number] { width: 6em; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 6px 0; }
+  .file { border: 1px solid #dadce0; border-radius: 8px; padding: 4px 10px; margin: 8px 0; }
+  .name { font-weight: 600; flex: 1; min-width: 10em; word-break: break-all; }
+  .item { margin-left: 16px; }
+  .item .title { flex: 1; min-width: 12em; }
+  .item .label { min-width: 6em; }
+  .item.bad, .item.bad input { color: #b3261e; border-color: #b3261e; }
+  .item.bad { background: #fce8e6; }
+  #pages canvas { display: block; width: 100%; max-width: 640px; margin: 0 auto 12px; background: #fff; box-shadow: 0 1px 4px #0004; }
+  dialog { border: 1px solid #747775; border-radius: 10px; max-width: 80vw; }
+  #thumbs { display: flex; flex-wrap: wrap; gap: 8px; max-height: 60vh; overflow: auto; }
+  #thumbs button { display: flex; flex-direction: column; align-items: center; padding: 4px; }
+  #thumbs button.current { border: 3px solid #0b57d0; }
+  #thumbs canvas { width: 140px; border: 1px solid #dadce0; }
+  body.dragging { outline: 3px dashed #0b57d0; outline-offset: -6px; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@cantoo/pdf-lib@2.11.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@cantoo/fontkit@2.0.12/dist/fontkit.umd.min.js"></script>
+<script src="engine.js"></script>
+<script src="app.js" type="module"
+  onerror="document.getElementById('status').textContent = '画面の部品を読み込めませんでした。ページを再読み込みしてください'"></script>
+</head>
+<body>
+<header>
+  <h1>PDF結合ツール</h1>
+  <button id="add">PDF を足す</button>
+  <button id="open">前に作った PDF を開く</button>
+  <span class="muted">PDF は、この画面に落としても足せます</span>
+  <input type="file" id="add-input" accept="application/pdf,.pdf" multiple hidden>
+  <input type="file" id="open-input" accept="application/pdf,.pdf" hidden>
+  <input type="file" id="replace-input" accept="application/pdf,.pdf" hidden>
+  <input type="file" id="cover-input" accept="application/pdf,.pdf" hidden>
+</header>
+<div id="status" role="status">読み込み中…</div>
+<main inert>
+  <div id="left">
+    <h2>並べる・目次の項目</h2>
+    <div id="files"></div>
+
+    <h2>設定</h2>
+    <div class="row">
+      <span>表紙: <b id="cover-name">なし</b></span>
+      <button id="cover-pick">表紙を選ぶ</button>
+      <button id="cover-clear">表紙を外す</button>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="toc" checked> 目次を付ける</label>
+      <label>見出し <input type="text" id="heading" value="目　次"></label>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="numbers" checked> ページ番号を付ける</label>
+      <label>開始番号 <input type="number" id="number-start" value="1" step="1"></label>
+    </div>
+
+    <h2>確認と保存</h2>
+    <div id="problem" class="err"></div>
+    <div class="row">
+      <button id="preview">プレビュー</button>
+      <label>ファイル名 <input type="text" id="filename" value="completed.pdf" size="32"></label>
+      <button id="save">保存（ダウンロード）</button>
+    </div>
+  </div>
+  <div id="right">
+    <div id="stale" class="warn" hidden>この表示は古い内容です。「プレビュー」を押すと作り直します。</div>
+    <div id="pages"><p class="muted">「プレビュー」を押すと、完成形の全ページがここに出ます。</p></div>
+  </div>
+</main>
+
+<dialog id="picker">
+  <h2 id="picker-title"></h2>
+  <form id="picker-form" class="row">
+    <label>ページ番号で指定 <input type="number" id="picker-number" min="1" step="1" required></label>
+    <button>決定</button>
+    <button type="button" id="picker-cancel">やめる</button>
+  </form>
+  <div id="thumbs"></div>
+</dialog>
+
+<dialog id="confirm">
+  <p>今の画面の PDF と設定を、開く PDF の内容に置き換えます。よろしいですか。</p>
+  <form method="dialog" class="row">
+    <button value="ok">置き換える</button>
+    <button value="" autofocus>やめる</button>
+  </form>
+</dialog>
+</body>
+</html>
